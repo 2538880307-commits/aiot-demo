@@ -3,6 +3,7 @@ import LoginView from '../views/LoginView.vue'
 import MainLayout from '../views/MainLayout.vue'
 import NoPermissionView from '../views/NoPermissionView.vue'
 import ToolRecognitionView from '../views/modules/ToolRecognitionView.vue'
+import ToolOverviewView from '../views/modules/ToolOverviewView.vue'
 import ToolCountView from '../views/modules/ToolCountView.vue'
 import PermissionManagementView from '../views/modules/PermissionManagementView.vue'
 import SystemSettingsView from '../views/modules/SystemSettingsView.vue'
@@ -23,12 +24,13 @@ const routes = [
       { path: '', redirect: '/tool-recognition' },
       { path: 'no-permission', name: 'no-permission', component: NoPermissionView },
       { path: 'tool-recognition', name: 'tool-recognition', component: ToolRecognitionView, meta: { permission: '工具管理' } },
+      { path: 'tool-overview', name: 'tool-overview', component: ToolOverviewView, meta: { permission: '工具管理' } },
       { path: 'tool-count', name: 'tool-count', component: ToolCountView, meta: { permission: '工具识别' } },
       {
         path: 'permission-management',
         name: 'permission-management',
         component: PermissionManagementView,
-        meta: { permission: '权限管理' }
+        meta: { permission: '用户管理' }
       },
       { path: 'system-settings', name: 'system-settings', component: SystemSettingsView, meta: { permission: '系统设置' } }
     ]
@@ -45,7 +47,7 @@ const hasPermission = (session, perm) => {
 const firstAllowedPath = (session) => {
   if (hasPermission(session, '工具管理')) return '/tool-recognition'
   if (hasPermission(session, '工具识别')) return '/tool-count'
-  if (hasPermission(session, '权限管理')) return '/permission-management'
+  if (hasPermission(session, '用户管理')) return '/permission-management'
   if (hasPermission(session, '系统设置')) return '/system-settings'
   return '/no-permission'
 }

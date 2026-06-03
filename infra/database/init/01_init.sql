@@ -99,7 +99,7 @@ ON CONFLICT (tool_code) DO NOTHING;
 
 INSERT INTO users (username, employee_no, name, department, position, role, permissions)
 VALUES
-    ('admin', 'A0001', '系统管理员', '信息中心', '系统管理员', 'admin', '["工具管理","权限管理","系统设置"]'::jsonb),
+    ('admin', 'A0001', '系统管理员', '信息中心', '系统管理员', 'admin', '["工具管理","用户管理","系统设置"]'::jsonb),
     ('operator', 'E0001', '现场值班员', '车辆检修部', '检修员', 'employee', '["工具管理"]'::jsonb)
 ON CONFLICT (username) DO NOTHING;
 

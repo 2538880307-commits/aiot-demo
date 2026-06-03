@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
@@ -10,6 +11,7 @@ from app.models.operation_log import OperationLog
 from app.models.system_setting import SystemSetting
 from app.models.tool import Tool
 from app.models.tool_type import ToolType
+from app.models.tool_name import ToolName
 from app.models.user import User
 from app.schemas.health import HealthResponse
 from app.schemas.tool import ToolCreate, ToolListResponse, ToolOut, ToolUpdate
@@ -26,7 +28,7 @@ from app.services.tool_count_service import tool_count_service
 from app.services.ws_manager import ws_manager
 
 router = APIRouter()
-PERMISSION_OPTIONS = ['工具管理', '工具识别', '权限管理', '系统设置']
+PERMISSION_OPTIONS = ['工具管理', '工具识别', '用户管理', '系统设置']
 SETTING_PASSWORD_POLICY = 'password_policy'
 SETTING_ALERT_THRESHOLD = 'alert_threshold'
 
@@ -71,8 +73,9 @@ async def append_log(
             )
         )
         await db.commit()
-    except Exception:
+    except Exception as exc:
         await db.rollback()
+        logging.getLogger('aiot').warning(f'操作日志写入失败: {exc}')
 
 
 async def get_setting_value(db: AsyncSession, key: str, fallback: dict) -> dict:
@@ -370,6 +373,190 @@ async def delete_tool_type(
     return {'success': True}
 
 
+@router.get('/api/v1/settings/tool-names')
+async def list_tool_names(include_disabled: bool = Query(default=True), db: AsyncSession = Depends(get_db)) -> dict:
+    query = select(ToolName)
+    if not include_disabled:
+        query = query.where(ToolName.enabled.is_(True))
+    rows = (await db.scalars(query.order_by(ToolName.sort_order.asc(), ToolName.id.asc()))).all()
+    return {
+        'items': [
+            {
+                'id': row.id,
+                'name': row.name,
+                'description': row.description,
+                'sort_order': row.sort_order,
+                'enabled': row.enabled,
+            }
+            for row in rows
+        ]
+    }
+
+
+@router.get('/api/v1/settings/tool-names/options')
+async def list_tool_name_options(db: AsyncSession = Depends(get_db)) -> dict:
+    rows = (
+        await db.scalars(
+            select(ToolName).where(ToolName.enabled.is_(True)).order_by(ToolName.sort_order.asc(), ToolName.id.asc())
+        )
+    ).all()
+    return {'items': [row.name for row in rows]}
+
+
+@router.post('/api/v1/settings/tool-names')
+async def create_tool_name(
+    payload: dict,
+    requester_username: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await require_admin(requester_username, db)
+
+    name = str(payload.get('name', '')).strip()
+    if not name:
+        raise HTTPException(status_code=400, detail='名称不能为空')
+
+    exists = await db.scalar(select(ToolName).where(ToolName.name == name))
+    if exists:
+        raise HTTPException(status_code=409, detail='工具名称已存在')
+
+    row = ToolName(
+        name=name,
+        description=str(payload.get('description', '')).strip(),
+        sort_order=int(payload.get('sort_order', 100)),
+        enabled=bool(payload.get('enabled', True)),
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+
+    await append_log(
+        db,
+        module='系统设置',
+        action='新增工具名称',
+        actor=requester_username,
+        target=row.name,
+        detail={'tool_name_id': row.id},
+    )
+    return {
+        'id': row.id,
+        'name': row.name,
+        'description': row.description,
+        'sort_order': row.sort_order,
+        'enabled': row.enabled,
+    }
+
+
+@router.put('/api/v1/settings/tool-names/{tool_name_id}')
+async def update_tool_name(
+    tool_name_id: int,
+    payload: dict,
+    requester_username: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await require_admin(requester_username, db)
+
+    row = await db.get(ToolName, tool_name_id)
+    if not row:
+        raise HTTPException(status_code=404, detail='工具名称不存在')
+
+    name = str(payload.get('name', row.name)).strip()
+    if not name:
+        raise HTTPException(status_code=400, detail='名称不能为空')
+
+    duplicate = await db.scalar(select(ToolName).where(ToolName.name == name, ToolName.id != tool_name_id))
+    if duplicate:
+        raise HTTPException(status_code=409, detail='工具名称已存在')
+
+    old_name = row.name
+    row.name = name
+    row.description = str(payload.get('description', row.description)).strip()
+    row.sort_order = int(payload.get('sort_order', row.sort_order))
+    row.enabled = bool(payload.get('enabled', row.enabled))
+
+    if old_name != row.name:
+        tools = (await db.scalars(select(Tool).where(Tool.tool_name == old_name))).all()
+        for item in tools:
+            item.tool_name = row.name
+
+    await db.commit()
+
+    await append_log(
+        db,
+        module='系统设置',
+        action='修改工具名称',
+        actor=requester_username,
+        target=row.name,
+        detail={'tool_name_id': row.id},
+    )
+    return {
+        'id': row.id,
+        'name': row.name,
+        'description': row.description,
+        'sort_order': row.sort_order,
+        'enabled': row.enabled,
+    }
+
+
+@router.delete('/api/v1/settings/tool-names/{tool_name_id}')
+async def delete_tool_name(
+    tool_name_id: int,
+    requester_username: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await require_admin(requester_username, db)
+
+    row = await db.get(ToolName, tool_name_id)
+    if not row:
+        raise HTTPException(status_code=404, detail='工具名称不存在')
+
+    using_count = await db.scalar(select(func.count()).select_from(Tool).where(Tool.tool_name == row.name))
+    if using_count and using_count > 0:
+        raise HTTPException(status_code=409, detail='该工具名称仍在使用，无法删除')
+
+    deleted_name = row.name
+    await db.delete(row)
+    await db.commit()
+
+    await append_log(
+        db,
+        module='系统设置',
+        action='删除工具名称',
+        actor=requester_username,
+        target=deleted_name,
+        detail={'tool_name_id': tool_name_id},
+    )
+    return {'success': True}
+
+
+@router.post('/api/v1/users/batch-delete')
+async def batch_delete_users(
+    payload: dict,
+    requester_username: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    requester = await require_admin(requester_username, db)
+    ids = payload.get('ids', [])
+    if not isinstance(ids, list) or not ids:
+        raise HTTPException(status_code=400, detail='ids 不能为空')
+
+    safe_ids = [uid for uid in ids if isinstance(uid, int) and uid != requester.id]
+    deleted_count = 0
+    if safe_ids:
+        result = await db.execute(delete(User).where(User.id.in_(safe_ids)))
+        deleted_count = result.rowcount
+        await db.commit()
+
+    await append_log(
+        db,
+        module='用户管理',
+        action='批量删除用户',
+        actor=requester_username,
+        target='batch',
+        detail={'requested': ids, 'deleted': safe_ids, 'count': deleted_count},
+    )
+    return {'success': True, 'deleted_count': deleted_count}
+
+
 @router.get('/api/v1/settings/operation-logs')
 async def list_operation_logs(
     requester_username: str = Query(...),
@@ -473,7 +660,7 @@ async def create_user(
 
     await append_log(
         db,
-        module='权限管理',
+        module='用户管理',
         action='新增用户',
         actor=requester_username,
         target=user.username,
@@ -515,7 +702,7 @@ async def update_user(
 
     await append_log(
         db,
-        module='权限管理',
+        module='用户管理',
         action='修改用户',
         actor=requester_username,
         target=user.username,
@@ -543,7 +730,7 @@ async def update_user_permissions(
 
     await append_log(
         db,
-        module='权限管理',
+        module='用户管理',
         action='分配权限',
         actor=requester_username,
         target=user.username,
@@ -573,7 +760,7 @@ async def delete_user(
 
     await append_log(
         db,
-        module='权限管理',
+        module='用户管理',
         action='删除用户',
         actor=requester_username,
         target=deleted_username,
@@ -649,7 +836,13 @@ async def create_tool(
         action='新增工具',
         actor=requester_username,
         target=tool.tool_code,
-        detail={'tool_id': tool.id},
+        detail={
+            'tool_id': tool.id,
+            'tool_code': tool.tool_code,
+            'tool_name': tool.tool_name,
+            'tool_type': tool.tool_type,
+            'stock': tool.stock,
+        },
     )
     return ToolOut.model_validate(tool)
 
@@ -674,8 +867,19 @@ async def update_tool(
     if not valid_type:
         raise HTTPException(status_code=400, detail='工具类型无效或已禁用')
 
+    # 修改前记录旧值
+    track_fields = ['tool_code', 'tool_name', 'tool_type', 'stock', 'team']
+    old_values = {k: getattr(tool, k) for k in track_fields}
+
     for key, value in payload.model_dump().items():
         setattr(tool, key, value)
+
+    # 对比新旧值，构建变更明细
+    changes = {}
+    for k in track_fields:
+        new_val = getattr(tool, k)
+        if old_values[k] != new_val:
+            changes[k] = {'from': old_values[k], 'to': new_val}
 
     await db.commit()
     await db.refresh(tool)
@@ -686,7 +890,12 @@ async def update_tool(
         action='修改工具',
         actor=requester_username,
         target=tool.tool_code,
-        detail={'tool_id': tool.id},
+        detail={
+            'tool_id': tool.id,
+            'tool_code': tool.tool_code,
+            'tool_name': tool.tool_name,
+            'changes': changes,
+        },
     )
     return ToolOut.model_validate(tool)
 
@@ -702,7 +911,16 @@ async def delete_tool(
     if not tool:
         raise HTTPException(status_code=404, detail='工具不存在')
 
-    code = tool.tool_code
+    # 删除前记录工具快照
+    snapshot = {
+        'tool_id': tool.id,
+        'tool_code': tool.tool_code,
+        'tool_name': tool.tool_name,
+        'tool_type': tool.tool_type,
+        'stock': tool.stock,
+        'team': tool.team,
+    }
+
     await db.delete(tool)
     await db.commit()
 
@@ -711,8 +929,8 @@ async def delete_tool(
         module='工具管理',
         action='删除工具',
         actor=requester_username,
-        target=code,
-        detail={'tool_id': tool_id},
+        target=snapshot['tool_code'],
+        detail=snapshot,
     )
     return {'success': True}
 
@@ -728,6 +946,19 @@ async def batch_delete_tools(
     if not isinstance(ids, list) or not ids:
         raise HTTPException(status_code=400, detail='ids 不能为空')
 
+    # 删除前查询工具快照
+    targets = (await db.scalars(select(Tool).where(Tool.id.in_(ids)))).all()
+    snapshots = [
+        {
+            'tool_id': t.id,
+            'tool_code': t.tool_code,
+            'tool_name': t.tool_name,
+            'tool_type': t.tool_type,
+            'stock': t.stock,
+        }
+        for t in targets
+    ]
+
     await db.execute(delete(Tool).where(Tool.id.in_(ids)))
     await db.commit()
 
@@ -737,9 +968,106 @@ async def batch_delete_tools(
         action='批量删除工具',
         actor=requester_username,
         target='batch',
-        detail={'ids': ids},
+        detail={
+            'count': len(snapshots),
+            'tools': snapshots,
+        },
     )
     return {'success': True}
+
+
+@router.get('/api/v1/tools/trend')
+async def get_tool_trend(
+    start_date: str = Query(default=''),
+    end_date: str = Query(default=''),
+    tool_names: str = Query(default=''),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    # 查询操作日志中的工具管理记录
+    log_query = select(OperationLog).where(OperationLog.module == '工具管理')
+    if start_date:
+        log_query = log_query.where(OperationLog.timestamp >= datetime.fromisoformat(start_date))
+    if end_date:
+        log_query = log_query.where(OperationLog.timestamp <= datetime.fromisoformat(end_date))
+
+    logs = (await db.scalars(log_query.order_by(OperationLog.timestamp.asc()))).all()
+
+    # 按月份按工具名称重建库存趋势
+    monthly_ops = {}  # { '2025-01': [(tool_name, stock_delta), ...] }
+    tool_names_set = set()
+
+    for log in logs:
+        month_key = log.timestamp.strftime('%Y-%m')
+        if month_key not in monthly_ops:
+            monthly_ops[month_key] = []
+
+        detail = log.detail_json or {}
+
+        if log.action == '新增工具':
+            name = detail.get('tool_name', log.target)
+            stock = detail.get('stock', 0)
+            tool_names_set.add(name)
+            monthly_ops[month_key].append((name, stock))
+
+        elif log.action == '删除工具':
+            name = detail.get('tool_name', log.target)
+            stock = detail.get('stock', 0)
+            tool_names_set.add(name)
+            monthly_ops[month_key].append((name, -stock))
+
+        elif log.action == '修改工具':
+            changes = detail.get('changes', {})
+            if 'stock' in changes:
+                name = detail.get('tool_name', log.target)
+                delta = changes['stock']['to'] - changes['stock']['from']
+                if delta != 0:
+                    tool_names_set.add(name)
+                    monthly_ops[month_key].append((name, delta))
+
+        elif log.action == '批量删除工具':
+            for t in detail.get('tools', []):
+                name = t.get('tool_name', '')
+                stock = t.get('stock', 0)
+                tool_names_set.add(name)
+                monthly_ops[month_key].append((name, -stock))
+
+    if not tool_names_set:
+        return {'months': [], 'series': []}
+
+    # 应用筛选
+    filter_set = set()
+    if tool_names:
+        filter_set = set(n.strip() for n in tool_names.split(','))
+        tool_names_set = tool_names_set & filter_set
+
+    if not tool_names_set:
+        return {'months': [], 'series': []}
+
+    # 按月份累计
+    months = sorted(monthly_ops.keys())
+    cumulative = {n: 0 for n in tool_names_set}
+    series_data = {n: [] for n in tool_names_set}
+
+    for month in months:
+        # 对每个工具，先继承上月值，再应用当月变动
+        for n in tool_names_set:
+            series_data[n].append(cumulative[n])
+
+        for name, delta in monthly_ops[month]:
+            if name in cumulative:
+                cumulative[name] = max(0, cumulative[name] + delta)
+
+        # 更新当月最后一个值为应用变动后的值
+        for n in tool_names_set:
+            series_data[n][-1] = cumulative[n]
+
+    return {
+        'months': months,
+        'series': [
+            {'name': n, 'data': series_data[n]}
+            for n in sorted(tool_names_set)
+        ]
+    }
 
 
 @router.websocket('/ws/alerts')

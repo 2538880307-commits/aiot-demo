@@ -1,142 +1,228 @@
 <template>
-  <div class="settings-page">
-    <el-tabs v-model="activeTab" type="border-card">
-      <el-tab-pane label="密码策略" name="password">
-        <el-form label-width="180px" class="settings-form">
-          <el-form-item label="最小密码长度">
-            <el-input-number v-model="passwordPolicy.min_length" :min="6" :max="32" />
-          </el-form-item>
-          <el-form-item label="会话超时（分钟）">
-            <el-input-number v-model="passwordPolicy.session_timeout_minutes" :min="10" :max="1440" />
-          </el-form-item>
-          <el-form-item label="最大登录失败次数">
-            <el-input-number v-model="passwordPolicy.max_login_retries" :min="3" :max="20" />
-          </el-form-item>
-          <el-form-item label="复杂度要求">
-            <el-checkbox v-model="passwordPolicy.require_uppercase">包含大写字母</el-checkbox>
-            <el-checkbox v-model="passwordPolicy.require_lowercase">包含小写字母</el-checkbox>
-            <el-checkbox v-model="passwordPolicy.require_number">包含数字</el-checkbox>
-            <el-checkbox v-model="passwordPolicy.require_special">包含特殊字符</el-checkbox>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" :disabled="!isAdmin" @click="savePasswordPolicy">保存密码策略</el-button>
-          </el-form-item>
-        </el-form>
-      </el-tab-pane>
+  <div class="page-shell">
+    <section class="section-stack">
+      <el-tabs v-model="activeTab" type="border-card">
+        <el-tab-pane label="密码策略" name="password">
+          <div class="tab-head">
+            <h3>密码策略</h3>
+          </div>
 
-      <el-tab-pane label="告警阈值" name="alert">
-        <el-form label-width="180px" class="settings-form">
-          <el-form-item label="低库存告警阈值">
-            <el-input-number v-model="alertThreshold.low_stock_threshold" :min="0" :max="999" />
-          </el-form-item>
-          <el-form-item label="识别置信度阈值">
-            <el-slider
-              v-model="alertThreshold.detection_confidence_threshold"
-              :min="0.5"
-              :max="0.99"
-              :step="0.01"
-              show-input
-            />
-          </el-form-item>
-          <el-form-item label="告警去重时间（秒）">
-            <el-input-number v-model="alertThreshold.alert_dedup_seconds" :min="10" :max="3600" />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" :disabled="!isAdmin" @click="saveAlertThreshold">保存告警阈值</el-button>
-          </el-form-item>
-        </el-form>
-      </el-tab-pane>
-
-      <el-tab-pane label="工具类型字典" name="toolType">
-        <div class="toolbar">
-          <el-button type="primary" plain :disabled="!isAdmin" @click="openCreateTypeDialog">新增类型</el-button>
-        </div>
-        <el-table :data="toolTypes" border>
-          <el-table-column prop="name" label="类型名称" min-width="140" />
-          <el-table-column prop="description" label="描述" min-width="180" />
-          <el-table-column prop="sort_order" label="排序" width="90" />
-          <el-table-column label="状态" width="100">
-            <template #default="{ row }">
-              <el-tag :type="row.enabled ? 'success' : 'info'">{{ row.enabled ? '启用' : '停用' }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="180" fixed="right">
-            <template #default="{ row }">
-              <el-button link type="primary" :disabled="!isAdmin" @click="openEditTypeDialog(row)">编辑</el-button>
-              <el-button link type="danger" :disabled="!isAdmin" @click="deleteType(row)">删除</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-tab-pane>
-
-      <el-tab-pane label="操作日志" name="logs">
-        <el-empty v-if="!isAdmin" description="仅管理员可查看操作日志" />
-        <template v-else>
-          <el-form :model="logQuery" inline class="query-form">
-            <el-form-item label="模块">
-              <el-input v-model="logQuery.module" placeholder="如 系统设置" clearable />
+          <el-form label-width="180px" class="settings-form">
+            <el-form-item label="最小密码长度">
+              <el-input-number v-model="passwordPolicy.min_length" :min="6" :max="32" />
             </el-form-item>
-            <el-form-item label="动作">
-              <el-input v-model="logQuery.action" placeholder="如 新增用户" clearable />
+            <el-form-item label="会话超时（分钟）">
+              <el-input-number v-model="passwordPolicy.session_timeout_minutes" :min="10" :max="1440" />
             </el-form-item>
-            <el-form-item label="操作人">
-              <el-input v-model="logQuery.actor" placeholder="如 admin" clearable />
+            <el-form-item label="最大登录失败次数">
+              <el-input-number v-model="passwordPolicy.max_login_retries" :min="3" :max="20" />
+            </el-form-item>
+            <el-form-item label="复杂度要求">
+              <div class="checkbox-grid">
+                <el-checkbox v-model="passwordPolicy.require_uppercase">包含大写字母</el-checkbox>
+                <el-checkbox v-model="passwordPolicy.require_lowercase">包含小写字母</el-checkbox>
+                <el-checkbox v-model="passwordPolicy.require_number">包含数字</el-checkbox>
+                <el-checkbox v-model="passwordPolicy.require_special">包含特殊字符</el-checkbox>
+              </div>
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" @click="searchLogs">搜索</el-button>
-              <el-button @click="resetLogs">重置</el-button>
+              <el-button type="primary" :disabled="!isAdmin" @click="savePasswordPolicy">保存密码策略</el-button>
             </el-form-item>
           </el-form>
+        </el-tab-pane>
 
-          <el-table :data="operationLogs" border :loading="logLoading">
-            <el-table-column prop="timestamp" label="时间" min-width="180" />
-            <el-table-column prop="module" label="模块" min-width="100" />
-            <el-table-column prop="action" label="动作" min-width="120" />
-            <el-table-column prop="actor" label="操作人" min-width="100" />
-            <el-table-column prop="target" label="目标" min-width="120" />
-            <el-table-column label="详情" min-width="220">
+        <el-tab-pane label="告警阈值" name="alert">
+          <div class="tab-head">
+            <h3>告警阈值</h3>
+          </div>
+
+          <el-form label-width="180px" class="settings-form">
+            <el-form-item label="低库存告警阈值">
+              <el-input-number v-model="alertThreshold.low_stock_threshold" :min="0" :max="999" />
+            </el-form-item>
+            <el-form-item label="识别置信度阈值">
+              <el-slider
+                v-model="alertThreshold.detection_confidence_threshold"
+                :min="0.5"
+                :max="0.99"
+                :step="0.01"
+                show-input
+              />
+            </el-form-item>
+            <el-form-item label="告警去重时间（秒）">
+              <el-input-number v-model="alertThreshold.alert_dedup_seconds" :min="10" :max="3600" />
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" :disabled="!isAdmin" @click="saveAlertThreshold">保存告警阈值</el-button>
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+
+        <el-tab-pane label="工具类型字典" name="toolType">
+          <div class="table-header">
+            <div>
+              <h3>工具类型字典</h3>
+            </div>
+            <div class="toolbar-row">
+              <el-button type="primary" plain :disabled="!isAdmin" @click="openCreateTypeForm">新增类型</el-button>
+            </div>
+          </div>
+
+          <el-dialog
+            v-model="typeDialogVisible"
+            :title="typeFormMode === 'create' ? '新增工具类型' : '编辑工具类型'"
+            width="480px"
+            :close-on-click-modal="false"
+            destroy-on-close
+            append-to-body
+          >
+            <el-form ref="typeFormRef" :model="typeForm" :rules="typeRules" label-width="90px">
+              <el-form-item label="类型名称" prop="name">
+                <el-input v-model="typeForm.name" placeholder="请输入类型名称" />
+              </el-form-item>
+              <el-form-item label="描述">
+                <el-input v-model="typeForm.description" placeholder="请输入描述" />
+              </el-form-item>
+              <el-form-item label="排序">
+                <el-input-number v-model="typeForm.sort_order" :min="1" :max="999" />
+              </el-form-item>
+              <el-form-item label="启用">
+                <el-switch v-model="typeForm.enabled" />
+              </el-form-item>
+            </el-form>
+            <template #footer>
+              <el-button @click="typeDialogVisible = false">取消</el-button>
+              <el-button type="primary" @click="submitTypeForm">确定保存</el-button>
+            </template>
+          </el-dialog>
+
+          <el-table :data="toolTypes">
+            <el-table-column prop="name" label="类型名称" min-width="140" />
+            <el-table-column prop="description" label="描述" min-width="180" />
+            <el-table-column prop="sort_order" label="排序" width="90" />
+            <el-table-column label="状态" width="100">
               <template #default="{ row }">
-                <span class="json-text">{{ JSON.stringify(row.detail_json || {}) }}</span>
+                <el-tag :type="row.enabled ? 'success' : 'info'">{{ row.enabled ? '启用' : '停用' }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="180" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" :disabled="!isAdmin" @click="openEditTypeDialog(row)">编辑</el-button>
+                <el-button link type="danger" :disabled="!isAdmin" @click="deleteType(row)">删除</el-button>
               </template>
             </el-table-column>
           </el-table>
+        </el-tab-pane>
 
-          <div class="pager">
-            <el-pagination
-              v-model:current-page="logPager.current"
-              v-model:page-size="logPager.pageSize"
-              :page-sizes="[10, 20, 50]"
-              background
-              layout="total, sizes, prev, pager, next"
-              :total="logPager.total"
-              @current-change="fetchOperationLogs"
-              @size-change="onLogPageSizeChange"
-            />
+        <el-tab-pane label="工具名称字典" name="toolName">
+          <div class="table-header">
+            <div>
+              <h3>工具名称字典</h3>
+            </div>
+            <div class="toolbar-row">
+              <el-button type="primary" plain :disabled="!isAdmin" @click="openCreateNameForm">新增名称</el-button>
+            </div>
           </div>
-        </template>
-      </el-tab-pane>
-    </el-tabs>
 
-    <el-dialog v-model="typeDialog.visible" :title="typeDialog.mode === 'create' ? '新增工具类型' : '编辑工具类型'" width="560px">
-      <el-form ref="typeFormRef" :model="typeForm" :rules="typeRules" label-width="90px">
-        <el-form-item label="类型名称" prop="name">
-          <el-input v-model="typeForm.name" placeholder="请输入类型名称" />
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input v-model="typeForm.description" placeholder="请输入描述" />
-        </el-form-item>
-        <el-form-item label="排序">
-          <el-input-number v-model="typeForm.sort_order" :min="1" :max="999" />
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="typeForm.enabled" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="typeDialog.visible = false">取消</el-button>
-        <el-button type="primary" @click="submitTypeForm">确定</el-button>
-      </template>
-    </el-dialog>
+          <el-dialog
+            v-model="nameDialogVisible"
+            :title="nameFormMode === 'create' ? '新增工具名称' : '编辑工具名称'"
+            width="480px"
+            :close-on-click-modal="false"
+            destroy-on-close
+            append-to-body
+          >
+            <el-form ref="nameFormRef" :model="nameForm" :rules="nameRules" label-width="90px">
+              <el-form-item label="名称" prop="name">
+                <el-input v-model="nameForm.name" placeholder="请输入工具名称" />
+              </el-form-item>
+              <el-form-item label="描述">
+                <el-input v-model="nameForm.description" placeholder="请输入描述" />
+              </el-form-item>
+              <el-form-item label="排序">
+                <el-input-number v-model="nameForm.sort_order" :min="1" :max="999" />
+              </el-form-item>
+              <el-form-item label="启用">
+                <el-switch v-model="nameForm.enabled" />
+              </el-form-item>
+            </el-form>
+            <template #footer>
+              <el-button @click="nameDialogVisible = false">取消</el-button>
+              <el-button type="primary" @click="submitNameForm">确定保存</el-button>
+            </template>
+          </el-dialog>
+
+          <el-table :data="toolNames">
+            <el-table-column prop="name" label="名称" min-width="160" />
+            <el-table-column prop="description" label="描述" min-width="180" />
+            <el-table-column prop="sort_order" label="排序" width="90" />
+            <el-table-column label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag :type="row.enabled ? 'success' : 'info'">{{ row.enabled ? '启用' : '停用' }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="180" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" :disabled="!isAdmin" @click="openEditNameDialog(row)">编辑</el-button>
+                <el-button link type="danger" :disabled="!isAdmin" @click="deleteName(row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+        <el-tab-pane label="操作日志" name="logs">
+          <el-empty v-if="!isAdmin" description="仅管理员可查看操作日志" />
+          <template v-else>
+            <div class="tab-head">
+              <h3>操作日志</h3>
+            </div>
+
+            <el-form :model="logQuery" class="query-grid">
+              <el-form-item label="模块">
+                <el-input v-model="logQuery.module" placeholder="如 系统设置" clearable />
+              </el-form-item>
+              <el-form-item label="动作">
+                <el-input v-model="logQuery.action" placeholder="如 新增用户" clearable />
+              </el-form-item>
+              <el-form-item label="操作人">
+                <el-input v-model="logQuery.actor" placeholder="如 admin" clearable />
+              </el-form-item>
+            </el-form>
+
+            <div class="toolbar-row log-toolbar">
+              <el-button type="primary" @click="searchLogs">搜索</el-button>
+              <el-button @click="resetLogs">重置</el-button>
+            </div>
+
+            <el-table :data="operationLogs" :loading="logLoading">
+              <el-table-column prop="timestamp" label="时间" min-width="180" />
+              <el-table-column prop="module" label="模块" min-width="100" />
+              <el-table-column prop="action" label="动作" min-width="120" />
+              <el-table-column prop="actor" label="操作人" min-width="100" />
+              <el-table-column prop="target" label="目标" min-width="120" />
+              <el-table-column label="详情" min-width="220">
+                <template #default="{ row }">
+                  <span class="json-text">{{ JSON.stringify(row.detail_json || {}) }}</span>
+                </template>
+              </el-table-column>
+            </el-table>
+
+            <div class="pager">
+              <el-pagination
+                v-model:current-page="logPager.current"
+                v-model:page-size="logPager.pageSize"
+                :page-sizes="[10, 20, 50]"
+                background
+                layout="total, sizes, prev, pager, next"
+                :total="logPager.total"
+                @current-change="fetchOperationLogs"
+                @size-change="onLogPageSizeChange"
+              />
+            </div>
+          </template>
+        </el-tab-pane>
+      </el-tabs>
+    </section>
   </div>
 </template>
 
@@ -168,11 +254,21 @@ const alertThreshold = reactive({
 })
 
 const toolTypes = ref([])
-const typeDialog = reactive({ visible: false, mode: 'create' })
+const typeDialogVisible = ref(false)
+const typeFormMode = ref('create')
 const typeFormRef = ref(null)
 const typeForm = reactive({ id: null, name: '', description: '', sort_order: 100, enabled: true })
 const typeRules = {
   name: [{ required: true, message: '请输入类型名称', trigger: 'blur' }]
+}
+
+const toolNames = ref([])
+const nameDialogVisible = ref(false)
+const nameFormMode = ref('create')
+const nameFormRef = ref(null)
+const nameForm = reactive({ id: null, name: '', description: '', sort_order: 100, enabled: true })
+const nameRules = {
+  name: [{ required: true, message: '请输入工具名称', trigger: 'blur' }]
 }
 
 const operationLogs = ref([])
@@ -193,6 +289,11 @@ const fetchAlertThreshold = async () => {
 const fetchToolTypes = async () => {
   const { data } = await http.get('/api/v1/settings/tool-types', { params: { include_disabled: true } })
   toolTypes.value = data.items || []
+}
+
+const fetchToolNames = async () => {
+  const { data } = await http.get('/api/v1/settings/tool-names', { params: { include_disabled: true } })
+  toolNames.value = data.items || []
 }
 
 const fetchOperationLogs = async () => {
@@ -265,15 +366,15 @@ const resetTypeForm = () => {
   typeForm.enabled = true
 }
 
-const openCreateTypeDialog = () => {
+const openCreateTypeForm = () => {
   resetTypeForm()
-  typeDialog.mode = 'create'
-  typeDialog.visible = true
+  typeFormMode.value = 'create'
+  typeDialogVisible.value = true
 }
 
 const openEditTypeDialog = (row) => {
-  typeDialog.mode = 'edit'
-  typeDialog.visible = true
+  typeFormMode.value = 'edit'
+  typeDialogVisible.value = true
   typeForm.id = row.id
   typeForm.name = row.name
   typeForm.description = row.description
@@ -294,7 +395,7 @@ const submitTypeForm = async () => {
   }
 
   try {
-    if (typeDialog.mode === 'create') {
+    if (typeFormMode.value === 'create') {
       await http.post('/api/v1/settings/tool-types', payload, { params: { requester_username: session.username } })
       ElMessage.success('工具类型新增成功')
     } else {
@@ -303,7 +404,7 @@ const submitTypeForm = async () => {
       })
       ElMessage.success('工具类型修改成功')
     }
-    typeDialog.visible = false
+    typeDialogVisible.value = false
     await fetchToolTypes()
   } catch (error) {
     ElMessage.error(error?.response?.data?.detail || '保存失败')
@@ -316,6 +417,72 @@ const deleteType = async (row) => {
     await http.delete(`/api/v1/settings/tool-types/${row.id}`, { params: { requester_username: session.username } })
     ElMessage.success('删除成功')
     await fetchToolTypes()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error?.response?.data?.detail || '删除失败')
+    }
+  }
+}
+
+const resetNameForm = () => {
+  nameForm.id = null
+  nameForm.name = ''
+  nameForm.description = ''
+  nameForm.sort_order = 100
+  nameForm.enabled = true
+}
+
+const openCreateNameForm = () => {
+  resetNameForm()
+  nameFormMode.value = 'create'
+  nameDialogVisible.value = true
+}
+
+const openEditNameDialog = (row) => {
+  nameFormMode.value = 'edit'
+  nameDialogVisible.value = true
+  nameForm.id = row.id
+  nameForm.name = row.name
+  nameForm.description = row.description
+  nameForm.sort_order = row.sort_order
+  nameForm.enabled = row.enabled
+}
+
+const submitNameForm = async () => {
+  if (!nameFormRef.value) return
+  const valid = await nameFormRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  const payload = {
+    name: nameForm.name,
+    description: nameForm.description,
+    sort_order: nameForm.sort_order,
+    enabled: nameForm.enabled
+  }
+
+  try {
+    if (nameFormMode.value === 'create') {
+      await http.post('/api/v1/settings/tool-names', payload, { params: { requester_username: session.username } })
+      ElMessage.success('工具名称新增成功')
+    } else {
+      await http.put(`/api/v1/settings/tool-names/${nameForm.id}`, payload, {
+        params: { requester_username: session.username }
+      })
+      ElMessage.success('工具名称修改成功')
+    }
+    nameDialogVisible.value = false
+    await fetchToolNames()
+  } catch (error) {
+    ElMessage.error(error?.response?.data?.detail || '保存失败')
+  }
+}
+
+const deleteName = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确认删除工具名称 ${row.name} 吗？`, '提示', { type: 'warning' })
+    await http.delete(`/api/v1/settings/tool-names/${row.id}`, { params: { requester_username: session.username } })
+    ElMessage.success('删除成功')
+    await fetchToolNames()
   } catch (error) {
     if (error !== 'cancel') {
       ElMessage.error(error?.response?.data?.detail || '删除失败')
@@ -342,38 +509,77 @@ const onLogPageSizeChange = async () => {
 }
 
 onMounted(async () => {
-  await Promise.all([fetchPasswordPolicy(), fetchAlertThreshold(), fetchToolTypes()])
+  await Promise.all([fetchPasswordPolicy(), fetchAlertThreshold(), fetchToolTypes(), fetchToolNames()])
   await fetchOperationLogs()
 })
 </script>
 
 <style scoped>
 .settings-form {
-  max-width: 760px;
-  padding: 8px 8px 0;
+  max-width: 820px;
+  padding: 8px 6px 0;
 }
 
-.toolbar {
-  margin-bottom: 12px;
+.tab-head {
+  margin-bottom: 18px;
 }
 
-.query-form {
-  margin-bottom: 12px;
+.tab-head h3 {
+  margin: 0;
+  color: #102033;
 }
 
-.query-form :deep(.el-input) {
-  width: 180px;
+.tab-head p {
+  margin: 8px 0 0;
+  color: #627489;
+  line-height: 1.75;
+}
+
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+}
+
+.query-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin-bottom: 6px;
+}
+
+.query-grid :deep(.el-form-item) {
+  margin-bottom: 10px;
+}
+
+.log-toolbar {
+  margin-bottom: 16px;
 }
 
 .pager {
-  margin-top: 14px;
+  margin-top: 18px;
   display: flex;
   justify-content: flex-end;
 }
 
-.json-text {
-  color: #64748b;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+:deep(.el-dialog) {
+  border-radius: 10px;
+}
+
+:deep(.el-dialog__body) {
+  padding: 20px 24px;
+}
+
+@media (max-width: 1100px) {
+  .query-grid,
+  .checkbox-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .pager {
+    justify-content: center;
+  }
 }
 </style>
