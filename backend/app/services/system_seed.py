@@ -1,6 +1,7 @@
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.position import Position
 from app.models.system_setting import SystemSetting
 from app.models.tool_type import ToolType
 from app.models.tool_name import ToolName
@@ -41,6 +42,12 @@ DEFAULT_TOOL_NAMES = [
     {'name': '手动钢丝钳', 'description': '', 'sort_order': 60, 'enabled': True},
 ]
 
+DEFAULT_POSITIONS = [
+    {'name': '系统管理员', 'description': '平台管理与维护', 'sort_order': 10, 'enabled': True},
+    {'name': '检修主管', 'description': '任务下发与进度管控', 'sort_order': 20, 'enabled': True},
+    {'name': '检修员', 'description': '一线检修作业人员', 'sort_order': 30, 'enabled': True},
+]
+
 
 async def seed_system_configs(session: AsyncSession) -> None:
     for key, value in DEFAULT_SETTINGS.items():
@@ -57,6 +64,11 @@ async def seed_system_configs(session: AsyncSession) -> None:
         exists = await session.scalar(select(ToolName).where(ToolName.name == item['name']))
         if not exists:
             session.add(ToolName(**item))
+
+    for item in DEFAULT_POSITIONS:
+        exists = await session.scalar(select(Position).where(Position.name == item['name']))
+        if not exists:
+            session.add(Position(**item))
 
     await sync_tool_names_from_tools(session)
 

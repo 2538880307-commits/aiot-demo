@@ -170,6 +170,62 @@
           </el-table>
         </el-tab-pane>
 
+        <el-tab-pane label="职位字典" name="position">
+          <div class="table-header">
+            <div>
+              <h3>职位字典</h3>
+            </div>
+            <div class="toolbar-row">
+              <el-button type="primary" plain :disabled="!isAdmin" @click="openCreatePositionForm">新增职位</el-button>
+            </div>
+          </div>
+
+          <el-dialog
+            v-model="positionDialogVisible"
+            :title="positionFormMode === 'create' ? '新增职位' : '编辑职位'"
+            width="480px"
+            :close-on-click-modal="false"
+            destroy-on-close
+            append-to-body
+          >
+            <el-form ref="positionFormRef" :model="positionForm" :rules="positionRules" label-width="90px">
+              <el-form-item label="职位名称" prop="name">
+                <el-input v-model="positionForm.name" placeholder="请输入职位名称" />
+              </el-form-item>
+              <el-form-item label="描述">
+                <el-input v-model="positionForm.description" placeholder="请输入描述" />
+              </el-form-item>
+              <el-form-item label="排序">
+                <el-input-number v-model="positionForm.sort_order" :min="1" :max="999" />
+              </el-form-item>
+              <el-form-item label="启用">
+                <el-switch v-model="positionForm.enabled" />
+              </el-form-item>
+            </el-form>
+            <template #footer>
+              <el-button @click="positionDialogVisible = false">取消</el-button>
+              <el-button type="primary" @click="submitPositionForm">确定保存</el-button>
+            </template>
+          </el-dialog>
+
+          <el-table :data="positions">
+            <el-table-column prop="name" label="职位名称" min-width="160" />
+            <el-table-column prop="description" label="描述" min-width="180" />
+            <el-table-column prop="sort_order" label="排序" width="90" />
+            <el-table-column label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag :type="row.enabled ? 'success' : 'info'">{{ row.enabled ? '启用' : '停用' }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="180" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" :disabled="!isAdmin" @click="openEditPositionDialog(row)">编辑</el-button>
+                <el-button link type="danger" :disabled="!isAdmin" @click="deletePosition(row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
         <el-tab-pane label="操作日志" name="logs">
           <el-empty v-if="!isAdmin" description="仅管理员可查看操作日志" />
           <template v-else>
@@ -271,6 +327,15 @@ const nameRules = {
   name: [{ required: true, message: '请输入工具名称', trigger: 'blur' }]
 }
 
+const positions = ref([])
+const positionDialogVisible = ref(false)
+const positionFormMode = ref('create')
+const positionFormRef = ref(null)
+const positionForm = reactive({ id: null, name: '', description: '', sort_order: 100, enabled: true })
+const positionRules = {
+  name: [{ required: true, message: '请输入职位名称', trigger: 'blur' }]
+}
+
 const operationLogs = ref([])
 const logLoading = ref(false)
 const logQuery = reactive({ module: '', action: '', actor: '' })
@@ -294,6 +359,11 @@ const fetchToolTypes = async () => {
 const fetchToolNames = async () => {
   const { data } = await http.get('/api/v1/settings/tool-names', { params: { include_disabled: true } })
   toolNames.value = data.items || []
+}
+
+const fetchPositions = async () => {
+  const { data } = await http.get('/api/v1/settings/positions', { params: { include_disabled: true } })
+  positions.value = data.items || []
 }
 
 const fetchOperationLogs = async () => {
@@ -490,6 +560,73 @@ const deleteName = async (row) => {
   }
 }
 
+// 职位字典 CRUD
+const resetPositionForm = () => {
+  positionForm.id = null
+  positionForm.name = ''
+  positionForm.description = ''
+  positionForm.sort_order = 100
+  positionForm.enabled = true
+}
+
+const openCreatePositionForm = () => {
+  resetPositionForm()
+  positionFormMode.value = 'create'
+  positionDialogVisible.value = true
+}
+
+const openEditPositionDialog = (row) => {
+  positionFormMode.value = 'edit'
+  positionDialogVisible.value = true
+  positionForm.id = row.id
+  positionForm.name = row.name
+  positionForm.description = row.description
+  positionForm.sort_order = row.sort_order
+  positionForm.enabled = row.enabled
+}
+
+const submitPositionForm = async () => {
+  if (!positionFormRef.value) return
+  const valid = await positionFormRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  const payload = {
+    name: positionForm.name,
+    description: positionForm.description,
+    sort_order: positionForm.sort_order,
+    enabled: positionForm.enabled
+  }
+
+  try {
+    if (positionFormMode.value === 'create') {
+      await http.post('/api/v1/settings/positions', payload, { params: { requester_username: session.username } })
+      ElMessage.success('职位新增成功')
+    } else {
+      await http.put(`/api/v1/settings/positions/${positionForm.id}`, payload, {
+        params: { requester_username: session.username }
+      })
+      ElMessage.success('职位修改成功')
+    }
+    positionDialogVisible.value = false
+    await fetchPositions()
+  } catch (error) {
+    ElMessage.error(error?.response?.data?.detail || '保存失败')
+  }
+}
+
+const deletePosition = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确认删除职位 ${row.name} 吗？`, '提示', { type: 'warning' })
+    await http.delete(`/api/v1/settings/positions/${row.id}`, { params: { requester_username: session.username } })
+    ElMessage.success('删除成功')
+    await fetchPositions()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error?.response?.data?.detail || '删除失败')
+    }
+  }
+}
+
 const searchLogs = async () => {
   logPager.current = 1
   await fetchOperationLogs()
@@ -509,7 +646,7 @@ const onLogPageSizeChange = async () => {
 }
 
 onMounted(async () => {
-  await Promise.all([fetchPasswordPolicy(), fetchAlertThreshold(), fetchToolTypes(), fetchToolNames()])
+  await Promise.all([fetchPasswordPolicy(), fetchAlertThreshold(), fetchToolTypes(), fetchToolNames(), fetchPositions()])
   await fetchOperationLogs()
 })
 </script>

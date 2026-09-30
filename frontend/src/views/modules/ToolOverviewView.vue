@@ -12,6 +12,7 @@
               end-placeholder="结束日期"
               value-format="YYYY-MM-DD"
               :shortcuts="dateShortcuts"
+              :disabled-date="(date) => date > new Date()"
             />
           </el-form-item>
           <el-form-item label="工具名称" class="type-filter-item">
@@ -53,14 +54,19 @@ import { getSession } from '../../auth/session'
 
 const session = getSession()
 const tools = ref([])
-const trendData = reactive({ months: [], series: [] })
+const trendData = reactive({ dates: [], series: [] })
 const pieChartRef = ref(null)
 const lineChartRef = ref(null)
 let pieChartInstance = null
 let lineChartInstance = null
 
 const filter = reactive({
-  dateRange: null,
+  dateRange: (() => {
+    const end = new Date()
+    const start = new Date()
+    start.setDate(start.getDate() - 6)
+    return [start, end]
+  })(),
   toolNames: []
 })
 
@@ -118,7 +124,7 @@ async function fetchTools() {
 async function fetchTrend(params = {}) {
   try {
     const { data } = await http.get('/api/v1/tools/trend', { params })
-    trendData.months = data.months || []
+    trendData.dates = data.dates || []
     trendData.series = data.series || []
     await nextTick()
     renderLineChart()
@@ -171,14 +177,31 @@ function renderLineChart() {
   if (!lineChartRef.value) return
   if (lineChartInstance) lineChartInstance.dispose()
   lineChartInstance = echarts.init(lineChartRef.value)
+
+  const totalDays = trendData.dates.length
+  // 标签间隔：天数少全显，天数多自动间隔
+  let labelInterval = 0
+  if (totalDays > 180) labelInterval = Math.ceil(totalDays / 12)
+  else if (totalDays > 90) labelInterval = 6
+  else if (totalDays > 60) labelInterval = 4
+  else if (totalDays > 31) labelInterval = 2
+
+  // 标签格式：≤31天显示月-日，>31天显示月-日但间隔显示
+  const labelFormatter = (val) => val.slice(5)
+
   lineChartInstance.setOption({
     tooltip: { trigger: 'axis' },
     legend: { bottom: 0, type: 'scroll' },
     grid: { left: '3%', right: '4%', bottom: '18%', top: '8%', containLabel: true },
     xAxis: {
       type: 'category',
-      data: trendData.months,
-      boundaryGap: false
+      data: trendData.dates,
+      boundaryGap: false,
+      axisLabel: {
+        rotate: 45,
+        formatter: labelFormatter,
+        interval: labelInterval
+      }
     },
     yAxis: { type: 'value', name: '工具数量', minInterval: 1 },
     series: trendData.series.map((s) => ({
@@ -186,7 +209,7 @@ function renderLineChart() {
       type: 'line',
       data: s.data,
       smooth: true,
-      symbol: 'circle',
+      symbol: totalDays > 60 ? 'none' : 'circle',
       symbolSize: 6
     }))
   })

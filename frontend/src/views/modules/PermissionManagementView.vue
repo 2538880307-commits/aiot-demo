@@ -159,7 +159,9 @@
           <el-input v-model="form.department" placeholder="请输入部门" />
         </el-form-item>
         <el-form-item label="职位" prop="position">
-          <el-input v-model="form.position" placeholder="请输入职位" />
+          <el-select v-model="form.position" placeholder="请选择职位" class="full-input">
+            <el-option v-for="pos in positionOptions" :key="pos" :label="pos" :value="pos" />
+          </el-select>
         </el-form-item>
         <el-form-item v-if="userDialog.mode === 'create'" label="登录密码" prop="password">
           <el-input v-model="form.password" type="password" show-password placeholder="请输入登录密码" />
@@ -201,6 +203,10 @@ import { http } from '../../api/http'
 const session = getSession()
 const isAdmin = computed(() => session?.roleKey === 'admin' || session?.username === 'admin')
 
+// 固定的职位选项（作为兜底，优先使用接口数据）
+const defaultPositions = ['系统管理员', '检修主管', '检修员']
+const positionOptions = ref([...defaultPositions])
+
 const query = reactive({ employeeNo: '', name: '', department: '' })
 const users = ref([])
 const loading = ref(false)
@@ -223,6 +229,7 @@ const form = reactive({
   name: '',
   department: '',
   position: '',
+  role: 'employee',
   role: 'employee',
   password: '',
   confirmPassword: ''
@@ -249,7 +256,8 @@ const rules = {
   employeeNo: [{ required: true, message: '请输入工号', trigger: 'blur' }],
   name: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
   department: [{ required: true, message: '请输入部门', trigger: 'blur' }],
-  position: [{ required: true, message: '请输入职位', trigger: 'blur' }],
+  role: [{ required: true, message: '请选择角色', trigger: 'change' }],
+  position: [{ required: true, message: '请选择职位', trigger: 'change' }],
   role: [{ required: true, message: '请选择角色', trigger: 'change' }],
   password: [
     { required: true, message: '请输入登录密码', trigger: 'blur' },
@@ -272,6 +280,18 @@ const averagePermissionCount = computed(() => {
 const fetchPermissionOptions = async () => {
   const { data } = await http.get('/api/v1/permissions/options')
   permissionOptions.value = data.items || []
+}
+
+const fetchPositionOptions = async () => {
+  try {
+    const { data } = await http.get('/api/v1/settings/positions/options')
+    const items = data.items || []
+    if (items.length > 0) {
+      positionOptions.value = items
+    }
+  } catch {
+    // 接口不可用时使用默认值
+  }
 }
 
 const fetchUsers = async () => {
@@ -336,6 +356,7 @@ const resetForm = () => {
   form.username = ''
   form.employeeNo = ''
   form.name = ''
+  form.role = 'employee'
   form.department = ''
   form.position = ''
   form.role = 'employee'
@@ -353,6 +374,7 @@ const openEditDialog = (row) => {
   form.id = row.id
   form.username = row.username
   form.employeeNo = row.employee_no
+  form.role = row.role
   form.name = row.name
   form.department = row.department
   form.position = row.position
@@ -472,7 +494,7 @@ const deleteBySelection = async () => {
 }
 
 onMounted(async () => {
-  await fetchPermissionOptions()
+  await Promise.all([fetchPermissionOptions(), fetchPositionOptions()])
   if (isAdmin.value) {
     await fetchUsers()
   } else {

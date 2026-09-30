@@ -92,6 +92,7 @@ const handleLogin = async () => {
       displayName: data.display_name || data.name || data.username,
       role: data.role === 'admin' ? '管理员' : '员工',
       roleKey: data.role_key || data.role,
+      position: data.position || '',
       permissions: data.permissions || [],
       loginAt: data.login_at
     }

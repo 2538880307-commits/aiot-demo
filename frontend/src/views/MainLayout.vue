@@ -79,7 +79,8 @@ import {
   Box,
   CircleCheck,
   Lock,
-  Setting
+  Setting,
+  List
 } from '@element-plus/icons-vue'
 import { clearSession, getSession } from '../auth/session'
 
@@ -104,6 +105,22 @@ const menuItems = [
     label: '工具识别',
     icon: CircleCheck,
     permission: '工具识别'
+  },
+  {
+    path: '/maintenance-tasks',
+    label: '检修任务',
+    icon: List,
+    permission: '工具管理',
+    // 管理员和检修主管可见
+    visibleFor: (s) => s?.roleKey === 'admin' || s?.position === '检修主管'
+  },
+  {
+    path: '/my-task',
+    label: '我的任务',
+    icon: List,
+    permission: '我的任务',
+    // 检修员可见
+    visibleFor: (s) => s?.position === '检修员'
   },
   {
     path: '/permission-management',
@@ -143,6 +160,14 @@ const infoMap = {
   '/system-settings': {
     title: '系统设置',
     desc: '维护系统策略、类型字典及操作日志。'
+  },
+  '/maintenance-tasks': {
+    title: '检修任务管理',
+    desc: '创建、下发和管理检修任务。'
+  },
+  '/my-task': {
+    title: '我的任务',
+    desc: '查看分配给自己的检修任务。'
   }
 }
 
@@ -154,7 +179,14 @@ const hasPermission = (perm) => {
   return (session.value.permissions || []).includes(perm)
 }
 
-const visibleMenus = computed(() => menuItems.filter((item) => hasPermission(item.permission)))
+const visibleMenus = computed(() =>
+  menuItems.filter((item) => {
+    // 优先使用职位/角色可见性判断
+    if (item.visibleFor) return item.visibleFor(session.value)
+    // 否则走权限判断
+    return hasPermission(item.permission)
+  })
+)
 
 const pageInfo = computed(() => {
   return infoMap[route.path] || {
