@@ -80,7 +80,7 @@
                 <template #default="{ row }">
                   <span v-if="row.diff > 0" class="diff-red">检修后少 {{ row.diff }}</span>
                   <span v-else-if="row.diff < 0" class="diff-red">检修后多 {{ Math.abs(row.diff) }}</span>
-                  <span>一致</span>
+                  <span v-else>一致</span>
                 </template>
               </el-table-column>
             </el-table>
@@ -146,7 +146,7 @@
                 <template #default="{ row }">
                   <span v-if="row.diff > 0" class="diff-red">检修后少 {{ row.diff }}</span>
                   <span v-else-if="row.diff < 0" class="diff-red">检修后多 {{ Math.abs(row.diff) }}</span>
-                  <span>一致</span>
+                  <span v-else>一致</span>
                 </template>
               </el-table-column>
             </el-table>
@@ -195,7 +195,7 @@
             <template #default="{ row }">
               <span v-if="row.delta > 0" class="diff-red">缺失 {{ row.delta }}（检修后更少）</span>
               <span v-else-if="row.delta < 0" class="diff-red">新增 {{ Math.abs(row.delta) }}（检修后更多）</span>
-              <span>一致</span>
+              <span v-else>一致</span>
             </template>
           </el-table-column>
         </el-table>
