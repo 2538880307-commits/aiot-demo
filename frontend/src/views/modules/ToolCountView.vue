@@ -1,18 +1,33 @@
 <template>
-  <div class="tool-count-page">
-    <el-card shadow="never" class="count-card">
-      <template #header>工具识别（检修前后对比）</template>
-
-      <el-alert
-        title="功能用途：对比检修前后两张照片中的工具数量，判断是否出现工具缺失。"
-        type="info"
-        :closable="false"
-        show-icon
-      />
+  <div class="page-shell">
+    <section class="section-stack">
+      <div class="stats-grid">
+        <article class="stat-card">
+          <div class="stat-label">识别阶段</div>
+          <div class="stat-value">{{ readyPhaseText }}</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">前图模型状态</div>
+          <div class="stat-value" :class="{ success: beforeResult.ready }">{{ beforeResult.ready ? '已就绪' : '待识别' }}</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">后图模型状态</div>
+          <div class="stat-value" :class="{ success: afterResult.ready }">{{ afterResult.ready ? '已就绪' : '待识别' }}</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">结论状态</div>
+          <div class="stat-value" :class="summaryStateClass">{{ summaryStateText }}</div>
+        </article>
+      </div>
 
       <div class="compare-grid">
-        <el-card shadow="never" class="panel-card">
-          <template #header>检修前拍照记录</template>
+        <el-card shadow="never" class="surface-card panel-card">
+          <div class="panel-head">
+          <div>
+            <h3>检修前拍照记录</h3>
+          </div>
+        </div>
+
           <el-upload
             class="image-uploader"
             drag
@@ -23,14 +38,19 @@
           >
             <img v-if="beforeImage.url" :src="beforeImage.url" class="preview-image" alt="before" />
             <template v-else>
-              <el-icon class="el-icon--upload"><upload-filled /></el-icon>
-              <div class="el-upload__text">上传检修前图片</div>
-              <div class="el-upload__tip">支持 png/jpg/jpeg，大小不超过 10MB</div>
+              <el-icon class="upload-icon"><UploadFilled /></el-icon>
+              <div class="upload-text">上传检修前图片</div>
+              <div class="upload-tip">支持 png / jpg / jpeg，大小不超过 10MB</div>
             </template>
           </el-upload>
 
-          <div class="actions">
-            <el-button type="primary" :disabled="!beforeImage.file || loading.before" :loading="loading.before" @click="runDetection('before')">
+          <div class="toolbar-row action-bar">
+            <el-button
+              type="primary"
+              :disabled="!beforeImage.file || loading.before"
+              :loading="loading.before"
+              @click="runDetection('before')"
+            >
               识别检修前图片
             </el-button>
             <el-button @click="clearImage('before')">清空</el-button>
@@ -45,7 +65,7 @@
           <div class="class-box">
             <div class="class-title">分类统计（检修前）</div>
             <el-empty v-if="!beforeClassRows.length" description="暂无分类数据" :image-size="60" />
-            <el-table v-else :data="beforeClassRows" border size="small">
+            <el-table v-else :data="beforeClassRows" size="small">
               <el-table-column prop="label" label="工具类型" min-width="120">
                 <template #default="{ row }">
                   <span :class="{ 'diff-red': row.diff !== 0 }">{{ row.label }}</span>
@@ -67,8 +87,13 @@
           </div>
         </el-card>
 
-        <el-card shadow="never" class="panel-card">
-          <template #header>检修后拍照记录</template>
+        <el-card shadow="never" class="surface-card panel-card">
+          <div class="panel-head">
+          <div>
+            <h3>检修后拍照记录</h3>
+          </div>
+        </div>
+
           <el-upload
             class="image-uploader"
             drag
@@ -79,14 +104,19 @@
           >
             <img v-if="afterImage.url" :src="afterImage.url" class="preview-image" alt="after" />
             <template v-else>
-              <el-icon class="el-icon--upload"><upload-filled /></el-icon>
-              <div class="el-upload__text">上传检修后图片</div>
-              <div class="el-upload__tip">支持 png/jpg/jpeg，大小不超过 10MB</div>
+              <el-icon class="upload-icon"><UploadFilled /></el-icon>
+              <div class="upload-text">上传检修后图片</div>
+              <div class="upload-tip">支持 png / jpg / jpeg，大小不超过 10MB</div>
             </template>
           </el-upload>
 
-          <div class="actions">
-            <el-button type="primary" :disabled="!afterImage.file || loading.after" :loading="loading.after" @click="runDetection('after')">
+          <div class="toolbar-row action-bar">
+            <el-button
+              type="primary"
+              :disabled="!afterImage.file || loading.after"
+              :loading="loading.after"
+              @click="runDetection('after')"
+            >
               识别检修后图片
             </el-button>
             <el-button @click="clearImage('after')">清空</el-button>
@@ -101,7 +131,7 @@
           <div class="class-box">
             <div class="class-title">分类统计（检修后）</div>
             <el-empty v-if="!afterClassRows.length" description="暂无分类数据" :image-size="60" />
-            <el-table v-else :data="afterClassRows" border size="small">
+            <el-table v-else :data="afterClassRows" size="small">
               <el-table-column prop="label" label="工具类型" min-width="120">
                 <template #default="{ row }">
                   <span :class="{ 'diff-red': row.diff !== 0 }">{{ row.label }}</span>
@@ -124,8 +154,12 @@
         </el-card>
       </div>
 
-      <el-card shadow="never" class="summary-card">
-        <template #header>前后对比结论</template>
+      <el-card shadow="never" class="surface-card summary-card">
+        <div class="panel-head">
+          <div>
+            <h3>前后对比结论</h3>
+          </div>
+        </div>
 
         <div class="summary-row">
           <div class="summary-item">检修前工具数量：<strong>{{ beforeResult.total_count }}</strong></div>
@@ -146,10 +180,14 @@
         </div>
       </el-card>
 
-      <el-card shadow="never" class="summary-card">
-        <template #header>分类差异明细（红色为异常）</template>
+      <el-card shadow="never" class="surface-card summary-card">
+        <div class="panel-head">
+          <div>
+            <h3>分类差异明细</h3>
+          </div>
+        </div>
         <el-empty v-if="!diffRows.length" description="请先完成前后两张图片识别" :image-size="60" />
-        <el-table v-else :data="diffRows" border>
+        <el-table v-else :data="diffRows">
           <el-table-column prop="label" label="工具类型" min-width="140" />
           <el-table-column prop="before" label="检修前" width="110" align="center" />
           <el-table-column prop="after" label="检修后" width="110" align="center" />
@@ -157,15 +195,20 @@
             <template #default="{ row }">
               <span v-if="row.delta > 0" class="diff-red">缺失 {{ row.delta }}（检修后更少）</span>
               <span v-else-if="row.delta < 0" class="diff-red">新增 {{ Math.abs(row.delta) }}（检修后更多）</span>
-              <span>一致</span>
+              <span v-else>一致</span>
             </template>
           </el-table-column>
         </el-table>
       </el-card>
 
-      <el-card v-if="isAdmin" shadow="never" class="log-card">
-        <template #header>工具识别日志（最近 20 条）</template>
-        <el-table :data="recognitionLogs" border :loading="logLoading">
+      <el-card v-if="isAdmin" shadow="never" class="surface-card">
+        <div class="table-header">
+          <div>
+            <h3>工具识别日志（最近 20 条）</h3>
+          </div>
+        </div>
+
+        <el-table :data="recognitionLogs" :loading="logLoading">
           <el-table-column prop="timestamp" label="时间" min-width="180" />
           <el-table-column prop="action" label="动作" width="110" />
           <el-table-column prop="actor" label="操作人" width="100" />
@@ -177,7 +220,7 @@
           </el-table-column>
         </el-table>
       </el-card>
-    </el-card>
+    </section>
   </div>
 </template>
 
@@ -247,11 +290,38 @@ const afterClassRows = computed(() => {
   })
 })
 
-const comparison = computed(() => {
-  const beforeDetected = beforeImage.file && (beforeResult.message || beforeResult.total_count >= 0)
-  const afterDetected = afterImage.file && (afterResult.message || afterResult.total_count >= 0)
+const differenceValue = computed(() => beforeResult.total_count - afterResult.total_count)
+const readyPhaseText = computed(() => {
+  if (loading.before || loading.after) return '识别中'
+  if (beforeResult.ready && afterResult.ready) return '已完成'
+  if (beforeImage.file || afterImage.file) return '待提交'
+  return '待上传'
+})
 
-  if (!beforeDetected || !afterDetected) {
+const summaryStateText = computed(() => {
+  if (!beforeImage.file || !afterImage.file) return '待对比'
+  if (differenceValue.value > 0) return '有缺失'
+  if (differenceValue.value < 0) return '有新增'
+  return '一致'
+})
+
+const summaryStateClass = computed(() => {
+  if (!beforeImage.file || !afterImage.file) return ''
+  if (differenceValue.value > 0) return 'danger'
+  if (differenceValue.value < 0) return ''
+  return 'success'
+})
+
+const comparison = computed(() => {
+  if (!beforeResult.ready && !afterResult.ready) {
+    return {
+      type: 'info',
+      title: '请先上传并识别检修前后图片',
+      desc: '两侧都识别完成后，系统将自动判断是否缺失工具。'
+    }
+  }
+
+  if (!beforeResult.ready || !afterResult.ready) {
     return {
       type: 'info',
       title: '请先完成检修前和检修后图片识别',
@@ -418,19 +488,18 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.count-card {
-  border-radius: 12px;
+.intro-card {
+  padding-top: 2px;
 }
 
 .compare-grid {
-  margin-top: 14px;
   display: grid;
-  grid-template-columns: repeat(2, minmax(280px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
 }
 
 .panel-card {
-  border-radius: 10px;
+  min-width: 0;
 }
 
 .image-uploader {
@@ -439,74 +508,93 @@ onMounted(async () => {
 
 .image-uploader :deep(.el-upload-dragger) {
   width: 100%;
-  min-height: 220px;
+  min-height: 280px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.upload-icon {
+  font-size: 42px;
+  color: #0f8f95;
+}
+
+.upload-text {
+  font-size: 18px;
+  font-weight: 700;
+  color: #163148;
+}
+
+.upload-tip {
+  color: #75859a;
+  font-size: 13px;
 }
 
 .preview-image {
   max-width: 100%;
-  max-height: 200px;
+  max-height: 240px;
   object-fit: contain;
 }
 
-.actions {
-  margin-top: 12px;
-  display: flex;
-  gap: 8px;
+.action-bar {
+  margin-top: 14px;
 }
 
-.result-box {
-  margin-top: 12px;
-}
-
+.result-box,
 .class-box {
-  margin-top: 12px;
+  margin-top: 16px;
 }
 
 .class-title {
-  margin-bottom: 8px;
-  color: #334155;
-  font-weight: 600;
+  margin-bottom: 10px;
+  color: #223348;
+  font-weight: 700;
 }
 
 .summary-card {
-  margin-top: 14px;
+  margin-top: 0;
 }
 
 .summary-row {
   display: flex;
-  gap: 20px;
-  margin-bottom: 12px;
-  color: #334155;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 16px;
+  color: #32485f;
+}
+
+.summary-item {
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(15, 143, 149, 0.08);
 }
 
 .summary-item strong {
-  color: #111827;
+  color: #102033;
 }
 
 .summary-actions {
-  margin-top: 12px;
-}
-
-.log-card {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .diff-red {
-  color: #dc2626;
-  font-weight: 600;
+  color: #c75258;
+  font-weight: 700;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1080px) {
   .compare-grid {
     grid-template-columns: 1fr;
   }
+}
 
+@media (max-width: 768px) {
   .summary-row {
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
 }
 </style>

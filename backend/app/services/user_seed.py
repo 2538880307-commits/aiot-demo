@@ -14,7 +14,7 @@ DEFAULT_USERS = [
         'position': '系统管理员',
         'role': 'admin',
         'password_hash': hash_password('Admin@123'),
-        'permissions': ['工具管理', '权限管理', '系统设置']
+        'permissions': ['工具管理', '用户管理', '系统设置']
     },
     {
         'username': 'operator',

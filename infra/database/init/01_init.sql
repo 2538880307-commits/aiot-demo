@@ -79,6 +79,28 @@ CREATE INDEX IF NOT EXISTS idx_operation_logs_module ON operation_logs (module);
 CREATE INDEX IF NOT EXISTS idx_operation_logs_actor ON operation_logs (actor);
 CREATE INDEX IF NOT EXISTS idx_operation_logs_time ON operation_logs (timestamp DESC);
 
+CREATE TABLE IF NOT EXISTS tool_names (
+    id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(128) NOT NULL UNIQUE,
+    description VARCHAR(256) NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 100,
+    enabled BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS maintenance_tasks (
+    id BIGSERIAL PRIMARY KEY,
+    title VARCHAR(128) NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    start_time TIMESTAMPTZ NOT NULL,
+    end_time TIMESTAMPTZ NOT NULL,
+    tools_required JSONB NOT NULL DEFAULT '[]'::jsonb,
+    assignees JSONB NOT NULL DEFAULT '[]'::jsonb,
+    creator VARCHAR(64) NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'draft',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 INSERT INTO tool_types (name, description, sort_order, enabled)
 VALUES
     ('电动工具', '电驱动类工具', 10, TRUE),
@@ -99,8 +121,11 @@ ON CONFLICT (tool_code) DO NOTHING;
 
 INSERT INTO users (username, employee_no, name, department, position, role, permissions)
 VALUES
-    ('admin', 'A0001', '系统管理员', '信息中心', '系统管理员', 'admin', '["工具管理","权限管理","系统设置"]'::jsonb),
-    ('operator', 'E0001', '现场值班员', '车辆检修部', '检修员', 'employee', '["工具管理"]'::jsonb)
+    ('admin', 'A0001', '系统管理员', '信息中心', '系统管理员', 'admin', '["工具管理","用户管理","系统设置"]'::jsonb),
+    ('operator', 'E0001', '现场值班员', '车辆检修部', '检修员', 'employee', '["工具管理"]'::jsonb),
+    ('zhangsan', 'E0002', '张三', '车辆检修部', '高级检修工', 'employee', '["工具管理"]'::jsonb),
+    ('lisi', 'E0003', '李四', '车辆检修部', '中级检修工', 'employee', '["工具管理"]'::jsonb),
+    ('wangwu', 'E0004', '王五', '车辆检修部', '初级检修工', 'employee', '["工具管理"]'::jsonb)
 ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO system_settings (setting_key, setting_value, updated_by)
