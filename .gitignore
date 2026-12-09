@@ -15,3 +15,6 @@ frontend/dist/
 
 # Logs
 *.log
+
+# Edge runtime data
+edge/data/
